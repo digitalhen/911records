@@ -190,8 +190,16 @@ elif ! $INDEX_ONLY; then
   # failed). The next day's diff is against that day's snapshot, so it shows 0 changes; without
   # the marker the skip above would drop those documents for good (2026-11-22: 818 new
   # documents, pages_py failed, 11-23 and 11-24 skipped). Cleared only by a full run's "done".
+  # A no-change day is still published (Henry, 2026-12-17: the Releases & changes page gets an
+  # entry every day saying there were no changes; the skip above silently stopped them from
+  # 2026-12-08). Only the site database and downloads are rebuilt, from unchanged derived data:
+  # the new built_at invalidates the download catalog, so build_downloads must follow. Search,
+  # OCR and model stages have nothing new to work on and are skipped.
   if [ "$changes" = 0 ] && [ "${FORCE_REFRESH:-0}" != 1 ] && [ ! -e data/catalog/unpublished ]; then
-    log "no catalog changes ($(basename "$latest_diff")); nothing to do"
+    log "no catalog changes ($(basename "$latest_diff")); publishing today's capture only"
+    run_stage build_site_db .venv/bin/python scripts/embed/build_site_db.py --related data/embed/related-topics.sqlite
+    run_stage load_site_pg .venv/bin/python scripts/embed/load_site_pg.py
+    run_stage build_downloads .venv/bin/python scripts/downloads/build.py
     log "done"
     exit 0
   fi
